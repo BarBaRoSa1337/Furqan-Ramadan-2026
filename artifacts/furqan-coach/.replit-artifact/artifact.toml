@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Furqan Ramadan Coach"
+description = "A calm, mobile-first Quran learning web application for Ramadan focused on Surah Al-Fil (105), featuring an organic winding roadmap, authentic Uthmani script, verified English translation, recitation playback, and local progress tracking."
+version = "1.0.0"
+id = "artifacts/furqan-coach"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24540
+
+[services.development]
+run = "pnpm --filter @workspace/furqan-coach run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/furqan-coach", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/furqan-coach/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24540"
+BASE_PATH = "/"

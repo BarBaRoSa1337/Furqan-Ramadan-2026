@@ -1,0 +1,192 @@
+# T01 — Furqan Ramadan Coach: Foundation
+
+Build a completely new standalone mobile-first web application for the Ramadan Global Buildathon 2026.
+
+## Constraints
+
+- Start from a blank project.
+- All source code, components and assets must be newly created.
+- Do not import any existing Furqan implementation.
+- Scope: Surah Al-Fil (105), all five ayahs.
+- English interface with authentic Arabic Quranic content.
+- Guest access only.
+- No AI, authentication, database, subscriptions or admin dashboard.
+- Prioritize working functionality and maintainability over unnecessary complexity.
+
+## Stack
+
+- React, TypeScript, Vite
+- Express TypeScript backend
+- Tailwind CSS
+- Motion animations
+- Lucide icons
+- LocalStorage for learning progress only
+- Vitest
+- Single Replit deployment
+
+## Design
+
+Create a premium, calm, mobile-first Quran learning application, not a generic SaaS dashboard.
+
+Palette:
+- Forest: #183D33
+- Emerald: #36846B
+- Gold: #C6A66B
+- Ivory: #F8F5ED
+- Ink: #25332F
+
+Use generous whitespace, organic shapes, subtle shadows, restrained geometric Islamic decoration and authentic Quranic typography.
+
+No human or animal faces. No background music. No transliteration.
+
+Support Arabic RTL within English LTR screens. Ensure Arabic letters and diacritics render correctly.
+
+Design for 360–430px mobile widths first. On desktop, use a responsive centered learning layout.
+
+## Implement initial screens
+
+1. Home
+   - Ramadan journey introduction
+   - Surah Al-Fil card
+   - Learning progress
+   - Start or resume journey
+   - Settings and sources
+
+2. Surah roadmap
+   - Organic winding path, not rectangular lesson list
+   - Circular introduction node
+   - Five circular ayah nodes
+   - Final mastery checkpoint
+   - Separate visual indicators for Understanding and Memorization
+   - Locked, available, in-progress and completed states
+
+3. Ayah learning screen foundation
+   - Close button
+   - Integrated session progress
+   - Authentic Uthmani ayah
+   - Recitation playback
+   - Verified English translation
+   - Manual Continue
+   - Reusable layout for future activities
+
+4. Settings and sources
+   - Reciter information
+   - Translation and tafsir source information
+   - Reset local learning progress
+   - Privacy policy and terms pages, drafted to reflect actual functionality and Quran Foundation requirements
+
+## Quran Foundation integration
+
+Read current official documentation before implementing.
+
+https://api-docs.quran.foundation/docs/quickstart/
+
+https://api-docs.quran.foundation/docs/content_apis_versioned/4.0.0/verses-by-chapter-number/
+
+https://api-docs.quran.foundation/docs/sdk/javascript/audio/
+
+https://api-docs.quran.foundation/legal/developer-terms/
+
+Use backend-only OAuth2 client credentials or the official server SDK.
+
+Read secrets from:
+- QF_CLIENT_ID
+- QF_CLIENT_SECRET
+
+Never expose secrets or access tokens to the frontend.
+
+Use the official production Content API when production credentials are supplied.
+
+Fetch Surah 105:
+- Chapter metadata
+- Canonical Uthmani Hafs text
+- Canonical word tokens and positions
+- English word-by-word meanings
+- English verse translation
+- English tafsir
+- Verse recitation URLs
+- Word audio URLs when available
+
+Discover resource IDs through the API. Do not guess them.
+
+Prefer Mustafa Khattab's The Clear Quran translation, English Ibn Kathir tafsir and Mahmoud Khalil Al-Husary Hafs recitation if available and permitted. Report actual selected resources.
+
+Stream audio directly from authorized provider URLs.
+
+Never generate Quranic text, word meanings, translations or tafsir using an LLM.
+
+Never silently fabricate missing content.
+
+Preserve source text and metadata. Safely sanitize provider HTML.
+
+Implement loading, error, retry and content-unavailable states.
+
+Keep API usage restricted to the application's end-user experience. Do not expose a general-purpose Quran data API.
+
+Do not create an offline Quran dataset or commit API responses, translations, tafsir or audio files to Git. Follow Quran Foundation caching, synchronization, attribution and privacy requirements.
+
+If credentials are unavailable, finish the UI shell with explicitly labeled non-Quranic placeholders and wait for secrets. Do not use fake verses.
+
+## Data model
+
+Create reusable typed models for:
+
+- Surah
+- Ayah
+- QuranWord
+- Translation
+- Tafsir
+- Recitation
+- LearningActivity
+- AyahProgress
+- SessionProgress
+
+Use stable verse keys and word positions.
+
+Keep content retrieval separate from learning logic and UI.
+
+The application must support adding other Surahs later without rewriting screens, but do not implement other Surahs now.
+
+## Audio player
+
+Implement:
+- Play/pause
+- Replay
+- Loading state
+- Playback error handling
+- Stop playback when leaving the learning screen
+- One active audio player at a time
+
+No simulated playback.
+
+## Engineering
+
+- Create a clean folder structure.
+- Configure development and production commands.
+- Configure environment variables.
+- Add .env.example without credentials.
+- Add .gitignore.
+- Add README.md.
+- Document API resources and known limitations.
+- Add tests for data normalization and learning progress.
+- Run typecheck, tests and production build.
+- Check mobile viewport rendering.
+- Create an initial Git commit if the repository is configured.
+
+## Acceptance criteria
+
+- Application runs on Replit.
+- Home, roadmap and learning screens are navigable.
+- All five ayahs load from Quran Foundation when valid credentials are available.
+- Authentic Arabic text and verified translations display correctly.
+- Recitation works using real audio URLs.
+- Word meanings and tafsir are retrieved and normalized for T02.
+- No credentials leak.
+- No fake Quranic content.
+- No existing Furqan code is reused.
+- No AI features implemented.
+- No unnecessary dependencies.
+
+Stop after completing T01.
+
+Report implementation status, files created, tests, actual API resources, screenshots or preview results, unresolved issues and any missing credentials.

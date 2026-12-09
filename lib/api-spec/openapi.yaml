@@ -1,0 +1,334 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Furqan Ramadan Coach API specification
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+    description: Health operations
+  - name: learning
+    description: Scoped Quran learning content operations
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      description: Returns server health status
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /learning/surahs/{chapterNumber}:
+    get:
+      operationId: getSurahLearningBundle
+      tags: [learning]
+      summary: Get normalized learning content for a supported Surah
+      description: Returns canonical Surah metadata, ayahs, words, translation, tafsir, and recitation URLs from Quran Foundation, or an explicit credentials_missing / error state without fabricating Quranic text.
+      parameters:
+        - name: chapterNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 114
+      responses:
+        "200":
+          description: Learning bundle payload (ready or credentials_missing)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SurahLearningBundle"
+        "404":
+          description: Surah not currently enabled in this learning experience
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "502":
+          description: Upstream Quran Foundation API unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+  /learning/sources:
+    get:
+      operationId: getContentSources
+      tags: [learning]
+      summary: Get active Quran Foundation content source attribution and status
+      description: Returns selected reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
+      responses:
+        "200":
+          description: Content source metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContentSourcesResponse"
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    ApiErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        code:
+          type: string
+        retryable:
+          type: boolean
+      required:
+        - error
+    Surah:
+      type: object
+      properties:
+        chapterNumber:
+          type: integer
+        nameSimple:
+          type: string
+        nameArabic:
+          type: string
+        translatedName:
+          type: string
+        revelationPlace:
+          type: string
+        versesCount:
+          type: integer
+        bismillahPre:
+          type: boolean
+      required:
+        - chapterNumber
+        - nameSimple
+        - nameArabic
+        - translatedName
+        - revelationPlace
+        - versesCount
+        - bismillahPre
+    QuranWord:
+      type: object
+      properties:
+        id:
+          type: integer
+        position:
+          type: integer
+        textUthmani:
+          type: string
+        charTypeName:
+          type: string
+        meaningEnglish:
+          type: ["string", "null"]
+        audioUrl:
+          type: ["string", "null"]
+      required:
+        - id
+        - position
+        - textUthmani
+        - charTypeName
+        - meaningEnglish
+        - audioUrl
+    Translation:
+      type: object
+      properties:
+        resourceId:
+          type: integer
+        resourceName:
+          type: string
+        authorName:
+          type: ["string", "null"]
+        languageName:
+          type: string
+        text:
+          type: string
+      required:
+        - resourceId
+        - resourceName
+        - authorName
+        - languageName
+        - text
+    Tafsir:
+      type: object
+      properties:
+        resourceId:
+          type: integer
+        resourceName:
+          type: string
+        authorName:
+          type: ["string", "null"]
+        languageName:
+          type: string
+        text:
+          type: string
+      required:
+        - resourceId
+        - resourceName
+        - authorName
+        - languageName
+        - text
+    Recitation:
+      type: object
+      properties:
+        recitationId:
+          type: integer
+        reciterName:
+          type: string
+        style:
+          type: ["string", "null"]
+        audioUrl:
+          type: ["string", "null"]
+      required:
+        - recitationId
+        - reciterName
+        - style
+        - audioUrl
+    Ayah:
+      type: object
+      properties:
+        id:
+          type: integer
+        verseNumber:
+          type: integer
+        verseKey:
+          type: string
+        textUthmani:
+          type: string
+        words:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuranWord"
+        translation:
+          anyOf:
+            - $ref: "#/components/schemas/Translation"
+            - type: "null"
+        tafsir:
+          anyOf:
+            - $ref: "#/components/schemas/Tafsir"
+            - type: "null"
+        recitation:
+          anyOf:
+            - $ref: "#/components/schemas/Recitation"
+            - type: "null"
+      required:
+        - id
+        - verseNumber
+        - verseKey
+        - textUthmani
+        - words
+        - translation
+        - tafsir
+        - recitation
+    SourceDescriptor:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        authorOrReciter:
+          type: ["string", "null"]
+        style:
+          type: ["string", "null"]
+        language:
+          type: string
+      required:
+        - id
+        - name
+        - authorOrReciter
+        - style
+        - language
+    ResourceMetadata:
+      type: object
+      properties:
+        translation:
+          anyOf:
+            - $ref: "#/components/schemas/SourceDescriptor"
+            - type: "null"
+        tafsir:
+          anyOf:
+            - $ref: "#/components/schemas/SourceDescriptor"
+            - type: "null"
+        recitation:
+          anyOf:
+            - $ref: "#/components/schemas/SourceDescriptor"
+            - type: "null"
+      required:
+        - translation
+        - tafsir
+        - recitation
+    SurahLearningBundle:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+            - ready
+            - credentials_missing
+            - unavailable
+        environment:
+          type: string
+          enum:
+            - production
+            - prelive
+        message:
+          type: ["string", "null"]
+        surah:
+          anyOf:
+            - $ref: "#/components/schemas/Surah"
+            - type: "null"
+        ayahs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ayah"
+        resources:
+          anyOf:
+            - $ref: "#/components/schemas/ResourceMetadata"
+            - type: "null"
+        fetchedAt:
+          type: ["string", "null"]
+      required:
+        - status
+        - environment
+        - message
+        - surah
+        - ayahs
+        - resources
+        - fetchedAt
+    ContentSourcesResponse:
+      type: object
+      properties:
+        configured:
+          type: boolean
+        environment:
+          type: string
+          enum:
+            - production
+            - prelive
+        resources:
+          anyOf:
+            - $ref: "#/components/schemas/ResourceMetadata"
+            - type: "null"
+        attribution:
+          type: string
+        termsUrl:
+          type: string
+        privacySummary:
+          type: string
+      required:
+        - configured
+        - environment
+        - resources
+        - attribution
+        - termsUrl
+        - privacySummary
