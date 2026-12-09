@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
-  version: 0.1.0
+  version: 0.2.0
   description: Furqan Ramadan Coach API specification
 servers:
   - url: /api
@@ -30,8 +30,8 @@ paths:
     get:
       operationId: getSurahLearningBundle
       tags: [learning]
-      summary: Get normalized learning content for a supported Surah
-      description: Returns canonical Surah metadata, ayahs, words, translation, tafsir, and recitation URLs from Quran Foundation, or an explicit credentials_missing / error state without fabricating Quranic text.
+      summary: Get normalized learning content for a supported Surah (default reciter)
+      description: Returns canonical Surah metadata, chapter info, ayahs, words, translation, tafsir, ayah recitation URLs, full chapter audio with validated timing segments, and available reciters from Quran Foundation.
       parameters:
         - name: chapterNumber
           in: path
@@ -59,12 +59,51 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiErrorResponse"
+  /learning/surahs/{chapterNumber}/reciters/{reciterId}:
+    get:
+      operationId: getSurahLearningBundleByReciter
+      tags: [learning]
+      summary: Get normalized learning content for a supported Surah with a specific reciter
+      description: Returns the normalized Surah learning bundle using the requested discovered reciter ID (e.g. Al-Husary or Mishary Alafasy).
+      parameters:
+        - name: chapterNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 114
+        - name: reciterId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Learning bundle payload (ready or credentials_missing)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SurahLearningBundle"
+        "404":
+          description: Surah not currently enabled in this learning experience
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
+        "502":
+          description: Upstream Quran Foundation API unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiErrorResponse"
   /learning/sources:
     get:
       operationId: getContentSources
       tags: [learning]
       summary: Get active Quran Foundation content source attribution and status
-      description: Returns selected reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
+      description: Returns selected reciter, chapter reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
       responses:
         "200":
           description: Content source metadata
@@ -117,6 +156,16 @@ components:
         - revelationPlace
         - versesCount
         - bismillahPre
+    ChapterInfo:
+      type: object
+      properties:
+        source:
+          type: string
+        text:
+          type: string
+      required:
+        - source
+        - text
     QuranWord:
       type: object
       properties:
@@ -171,12 +220,18 @@ components:
           type: string
         text:
           type: string
+        isGrouped:
+          type: boolean
+        groupedVerseRange:
+          type: ["string", "null"]
       required:
         - resourceId
         - resourceName
         - authorName
         - languageName
         - text
+        - isGrouped
+        - groupedVerseRange
     Recitation:
       type: object
       properties:
@@ -193,6 +248,83 @@ components:
         - reciterName
         - style
         - audioUrl
+    WordTimingSegment:
+      type: object
+      properties:
+        wordPosition:
+          type: integer
+        startMs:
+          type: integer
+        endMs:
+          type: integer
+      required:
+        - wordPosition
+        - startMs
+        - endMs
+    VerseTiming:
+      type: object
+      properties:
+        verseKey:
+          type: string
+        timestampFromMs:
+          type: integer
+        timestampToMs:
+          type: integer
+        durationMs:
+          type: integer
+        segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/WordTimingSegment"
+      required:
+        - verseKey
+        - timestampFromMs
+        - timestampToMs
+        - durationMs
+        - segments
+    ChapterAudio:
+      type: object
+      properties:
+        reciterId:
+          type: integer
+        reciterName:
+          type: string
+        style:
+          type: ["string", "null"]
+        format:
+          type: ["string", "null"]
+        audioUrl:
+          type: string
+        timestamps:
+          type: array
+          items:
+            $ref: "#/components/schemas/VerseTiming"
+      required:
+        - reciterId
+        - reciterName
+        - style
+        - format
+        - audioUrl
+        - timestamps
+    ReciterOption:
+      type: object
+      properties:
+        id:
+          type: integer
+        chapterReciterId:
+          type: ["integer", "null"]
+        name:
+          type: string
+        style:
+          type: ["string", "null"]
+        isDefault:
+          type: boolean
+      required:
+        - id
+        - chapterReciterId
+        - name
+        - style
+        - isDefault
     Ayah:
       type: object
       properties:
@@ -263,10 +395,15 @@ components:
           anyOf:
             - $ref: "#/components/schemas/SourceDescriptor"
             - type: "null"
+        chapterReciter:
+          anyOf:
+            - $ref: "#/components/schemas/SourceDescriptor"
+            - type: "null"
       required:
         - translation
         - tafsir
         - recitation
+        - chapterReciter
     SurahLearningBundle:
       type: object
       properties:
@@ -287,10 +424,22 @@ components:
           anyOf:
             - $ref: "#/components/schemas/Surah"
             - type: "null"
+        chapterInfo:
+          anyOf:
+            - $ref: "#/components/schemas/ChapterInfo"
+            - type: "null"
         ayahs:
           type: array
           items:
             $ref: "#/components/schemas/Ayah"
+        chapterAudio:
+          anyOf:
+            - $ref: "#/components/schemas/ChapterAudio"
+            - type: "null"
+        availableReciters:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReciterOption"
         resources:
           anyOf:
             - $ref: "#/components/schemas/ResourceMetadata"
@@ -302,7 +451,10 @@ components:
         - environment
         - message
         - surah
+        - chapterInfo
         - ayahs
+        - chapterAudio
+        - availableReciters
         - resources
         - fetchedAt
     ContentSourcesResponse:
@@ -319,6 +471,10 @@ components:
           anyOf:
             - $ref: "#/components/schemas/ResourceMetadata"
             - type: "null"
+        availableReciters:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReciterOption"
         attribution:
           type: string
         termsUrl:
@@ -329,6 +485,7 @@ components:
         - configured
         - environment
         - resources
+        - availableReciters
         - attribution
         - termsUrl
         - privacySummary

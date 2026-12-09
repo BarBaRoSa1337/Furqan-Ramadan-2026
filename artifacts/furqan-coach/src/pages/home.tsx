@@ -88,7 +88,21 @@ export default function Home() {
             </div>
             <div className="flex gap-1.5">
               {ayahNodes.map((n) => (
-                <motion.span key={n.id} initial={{ scaleY: 0.3 }} animate={{ scaleY: 1 }} className={"h-10 w-2.5 origin-bottom rounded-full " + (n.state === "completed" ? "bg-emerald" : n.state === "in_progress" ? "bg-gold" : "bg-parchment")} />
+                <motion.span
+                  key={n.id}
+                  initial={{ scaleY: 0.3 }}
+                  animate={{ scaleY: 1 }}
+                  className={
+                    "h-10 w-2.5 origin-bottom rounded-full " +
+                    (n.state === "mastered"
+                      ? "bg-forest"
+                      : n.state === "partially_completed"
+                        ? "bg-emerald"
+                        : n.state === "active"
+                          ? "bg-gold"
+                          : "bg-parchment")
+                  }
+                />
               ))}
             </div>
           </div>

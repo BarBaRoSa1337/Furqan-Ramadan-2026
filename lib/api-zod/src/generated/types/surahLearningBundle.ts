@@ -3,9 +3,12 @@
  * Do not edit manually.
  * Api
  * Furqan Ramadan Coach API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import type { Ayah } from './ayah';
+import type { ChapterAudio } from './chapterAudio';
+import type { ChapterInfo } from './chapterInfo';
+import type { ReciterOption } from './reciterOption';
 import type { ResourceMetadata } from './resourceMetadata';
 import type { Surah } from './surah';
 import type { SurahLearningBundleEnvironment } from './surahLearningBundleEnvironment';
@@ -17,7 +20,10 @@ export interface SurahLearningBundle {
   /** @nullable */
   message: string | null;
   surah: Surah | null;
+  chapterInfo: ChapterInfo | null;
   ayahs: Ayah[];
+  chapterAudio: ChapterAudio | null;
+  availableReciters: ReciterOption[];
   resources: ResourceMetadata | null;
   /** @nullable */
   fetchedAt: string | null;

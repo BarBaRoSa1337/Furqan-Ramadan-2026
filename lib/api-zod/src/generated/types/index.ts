@@ -3,16 +3,19 @@
  * Do not edit manually.
  * Api
  * Furqan Ramadan Coach API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
 export * from './apiErrorResponse';
 export * from './ayah';
+export * from './chapterAudio';
+export * from './chapterInfo';
 export * from './contentSourcesResponse';
 export * from './contentSourcesResponseEnvironment';
 export * from './healthStatus';
 export * from './quranWord';
 export * from './recitation';
+export * from './reciterOption';
 export * from './resourceMetadata';
 export * from './sourceDescriptor';
 export * from './surah';
@@ -21,3 +24,5 @@ export * from './surahLearningBundleEnvironment';
 export * from './surahLearningBundleStatus';
 export * from './tafsir';
 export * from './translation';
+export * from './verseTiming';
+export * from './wordTimingSegment';

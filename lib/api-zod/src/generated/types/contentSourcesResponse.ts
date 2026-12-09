@@ -3,15 +3,17 @@
  * Do not edit manually.
  * Api
  * Furqan Ramadan Coach API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import type { ContentSourcesResponseEnvironment } from './contentSourcesResponseEnvironment';
+import type { ReciterOption } from './reciterOption';
 import type { ResourceMetadata } from './resourceMetadata';
 
 export interface ContentSourcesResponse {
   configured: boolean;
   environment: ContentSourcesResponseEnvironment;
   resources: ResourceMetadata | null;
+  availableReciters: ReciterOption[];
   attribution: string;
   termsUrl: string;
   privacySummary: string;

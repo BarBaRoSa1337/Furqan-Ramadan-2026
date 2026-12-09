@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * Furqan Ramadan Coach API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import type { SourceDescriptor } from './sourceDescriptor';
 
@@ -11,4 +11,5 @@ export interface ResourceMetadata {
   translation: SourceDescriptor | null;
   tafsir: SourceDescriptor | null;
   recitation: SourceDescriptor | null;
+  chapterReciter: SourceDescriptor | null;
 }

@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * Furqan Ramadan Coach API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import * as zod from 'zod';
 
@@ -18,8 +18,8 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * Returns canonical Surah metadata, ayahs, words, translation, tafsir, and recitation URLs from Quran Foundation, or an explicit credentials_missing / error state without fabricating Quranic text.
- * @summary Get normalized learning content for a supported Surah
+ * Returns canonical Surah metadata, chapter info, ayahs, words, translation, tafsir, ayah recitation URLs, full chapter audio with validated timing segments, and available reciters from Quran Foundation.
+ * @summary Get normalized learning content for a supported Surah (default reciter)
  */
 export const getSurahLearningBundlePathChapterNumberMin = 1;
 export const getSurahLearningBundlePathChapterNumberMax = 114;
@@ -42,6 +42,10 @@ export const GetSurahLearningBundleResponse = zod.object({
   "revelationPlace": zod.string(),
   "versesCount": zod.int(),
   "bismillahPre": zod.boolean()
+}),zod.null()]),
+  "chapterInfo": zod.union([zod.object({
+  "source": zod.string(),
+  "text": zod.string()
 }),zod.null()]),
   "ayahs": zod.array(zod.object({
   "id": zod.int(),
@@ -68,7 +72,9 @@ export const GetSurahLearningBundleResponse = zod.object({
   "resourceName": zod.string(),
   "authorName": zod.string().nullable(),
   "languageName": zod.string(),
-  "text": zod.string()
+  "text": zod.string(),
+  "isGrouped": zod.boolean(),
+  "groupedVerseRange": zod.string().nullable()
 }),zod.null()]),
   "recitation": zod.union([zod.object({
   "recitationId": zod.int(),
@@ -76,6 +82,31 @@ export const GetSurahLearningBundleResponse = zod.object({
   "style": zod.string().nullable(),
   "audioUrl": zod.string().nullable()
 }),zod.null()])
+})),
+  "chapterAudio": zod.union([zod.object({
+  "reciterId": zod.int(),
+  "reciterName": zod.string(),
+  "style": zod.string().nullable(),
+  "format": zod.string().nullable(),
+  "audioUrl": zod.string(),
+  "timestamps": zod.array(zod.object({
+  "verseKey": zod.string(),
+  "timestampFromMs": zod.int(),
+  "timestampToMs": zod.int(),
+  "durationMs": zod.int(),
+  "segments": zod.array(zod.object({
+  "wordPosition": zod.int(),
+  "startMs": zod.int(),
+  "endMs": zod.int()
+}))
+}))
+}),zod.null()]),
+  "availableReciters": zod.array(zod.object({
+  "id": zod.int(),
+  "chapterReciterId": zod.int().nullable(),
+  "name": zod.string(),
+  "style": zod.string().nullable(),
+  "isDefault": zod.boolean()
 })),
   "resources": zod.union([zod.object({
   "translation": zod.union([zod.object({
@@ -98,6 +129,13 @@ export const GetSurahLearningBundleResponse = zod.object({
   "authorOrReciter": zod.string().nullable(),
   "style": zod.string().nullable(),
   "language": zod.string()
+}),zod.null()]),
+  "chapterReciter": zod.union([zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "authorOrReciter": zod.string().nullable(),
+  "style": zod.string().nullable(),
+  "language": zod.string()
 }),zod.null()])
 }),zod.null()]),
   "fetchedAt": zod.string().nullable()
@@ -105,7 +143,135 @@ export const GetSurahLearningBundleResponse = zod.object({
 
 
 /**
- * Returns selected reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
+ * Returns the normalized Surah learning bundle using the requested discovered reciter ID (e.g. Al-Husary or Mishary Alafasy).
+ * @summary Get normalized learning content for a supported Surah with a specific reciter
+ */
+export const getSurahLearningBundleByReciterPathChapterNumberMin = 1;
+export const getSurahLearningBundleByReciterPathChapterNumberMax = 114;
+
+export const getSurahLearningBundleByReciterPathReciterIdMin = 1;
+
+
+
+export const GetSurahLearningBundleByReciterParams = zod.object({
+  "chapterNumber": zod.coerce.number().int().min(getSurahLearningBundleByReciterPathChapterNumberMin).max(getSurahLearningBundleByReciterPathChapterNumberMax),
+  "reciterId": zod.coerce.number().int().min(getSurahLearningBundleByReciterPathReciterIdMin)
+})
+
+export const GetSurahLearningBundleByReciterResponse = zod.object({
+  "status": zod.enum(['ready', 'credentials_missing', 'unavailable']),
+  "environment": zod.enum(['production', 'prelive']),
+  "message": zod.string().nullable(),
+  "surah": zod.union([zod.object({
+  "chapterNumber": zod.int(),
+  "nameSimple": zod.string(),
+  "nameArabic": zod.string(),
+  "translatedName": zod.string(),
+  "revelationPlace": zod.string(),
+  "versesCount": zod.int(),
+  "bismillahPre": zod.boolean()
+}),zod.null()]),
+  "chapterInfo": zod.union([zod.object({
+  "source": zod.string(),
+  "text": zod.string()
+}),zod.null()]),
+  "ayahs": zod.array(zod.object({
+  "id": zod.int(),
+  "verseNumber": zod.int(),
+  "verseKey": zod.string(),
+  "textUthmani": zod.string(),
+  "words": zod.array(zod.object({
+  "id": zod.int(),
+  "position": zod.int(),
+  "textUthmani": zod.string(),
+  "charTypeName": zod.string(),
+  "meaningEnglish": zod.string().nullable(),
+  "audioUrl": zod.string().nullable()
+})),
+  "translation": zod.union([zod.object({
+  "resourceId": zod.int(),
+  "resourceName": zod.string(),
+  "authorName": zod.string().nullable(),
+  "languageName": zod.string(),
+  "text": zod.string()
+}),zod.null()]),
+  "tafsir": zod.union([zod.object({
+  "resourceId": zod.int(),
+  "resourceName": zod.string(),
+  "authorName": zod.string().nullable(),
+  "languageName": zod.string(),
+  "text": zod.string(),
+  "isGrouped": zod.boolean(),
+  "groupedVerseRange": zod.string().nullable()
+}),zod.null()]),
+  "recitation": zod.union([zod.object({
+  "recitationId": zod.int(),
+  "reciterName": zod.string(),
+  "style": zod.string().nullable(),
+  "audioUrl": zod.string().nullable()
+}),zod.null()])
+})),
+  "chapterAudio": zod.union([zod.object({
+  "reciterId": zod.int(),
+  "reciterName": zod.string(),
+  "style": zod.string().nullable(),
+  "format": zod.string().nullable(),
+  "audioUrl": zod.string(),
+  "timestamps": zod.array(zod.object({
+  "verseKey": zod.string(),
+  "timestampFromMs": zod.int(),
+  "timestampToMs": zod.int(),
+  "durationMs": zod.int(),
+  "segments": zod.array(zod.object({
+  "wordPosition": zod.int(),
+  "startMs": zod.int(),
+  "endMs": zod.int()
+}))
+}))
+}),zod.null()]),
+  "availableReciters": zod.array(zod.object({
+  "id": zod.int(),
+  "chapterReciterId": zod.int().nullable(),
+  "name": zod.string(),
+  "style": zod.string().nullable(),
+  "isDefault": zod.boolean()
+})),
+  "resources": zod.union([zod.object({
+  "translation": zod.union([zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "authorOrReciter": zod.string().nullable(),
+  "style": zod.string().nullable(),
+  "language": zod.string()
+}),zod.null()]),
+  "tafsir": zod.union([zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "authorOrReciter": zod.string().nullable(),
+  "style": zod.string().nullable(),
+  "language": zod.string()
+}),zod.null()]),
+  "recitation": zod.union([zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "authorOrReciter": zod.string().nullable(),
+  "style": zod.string().nullable(),
+  "language": zod.string()
+}),zod.null()]),
+  "chapterReciter": zod.union([zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "authorOrReciter": zod.string().nullable(),
+  "style": zod.string().nullable(),
+  "language": zod.string()
+}),zod.null()])
+}),zod.null()]),
+  "fetchedAt": zod.string().nullable()
+})
+
+
+/**
+ * Returns selected reciter, chapter reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
  * @summary Get active Quran Foundation content source attribution and status
  */
 export const GetContentSourcesResponse = zod.object({
@@ -132,8 +298,22 @@ export const GetContentSourcesResponse = zod.object({
   "authorOrReciter": zod.string().nullable(),
   "style": zod.string().nullable(),
   "language": zod.string()
+}),zod.null()]),
+  "chapterReciter": zod.union([zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "authorOrReciter": zod.string().nullable(),
+  "style": zod.string().nullable(),
+  "language": zod.string()
 }),zod.null()])
 }),zod.null()]),
+  "availableReciters": zod.array(zod.object({
+  "id": zod.int(),
+  "chapterReciterId": zod.int().nullable(),
+  "name": zod.string(),
+  "style": zod.string().nullable(),
+  "isDefault": zod.boolean()
+})),
   "attribution": zod.string(),
   "termsUrl": zod.string(),
   "privacySummary": zod.string()

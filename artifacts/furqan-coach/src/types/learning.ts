@@ -1,28 +1,68 @@
 export type {
   Surah,
+  ChapterInfo,
   Ayah,
   QuranWord,
   Translation,
   Tafsir,
   Recitation,
+  ChapterAudio,
+  VerseTiming,
+  WordTimingSegment,
+  ReciterOption,
   SurahLearningBundle,
   ContentSourcesResponse,
 } from "@workspace/api-client-react";
 
 export type CompletionState = "not_started" | "in_progress" | "completed";
-export type NodeState = "locked" | "available" | "in_progress" | "completed";
-export type ProgressDimension = "understanding" | "memorization";
+export type NodeState =
+  | "locked"
+  | "available"
+  | "active"
+  | "partially_completed"
+  | "mastered";
 
-/** A pluggable unit of work inside a learning screen (T02 activities extend this). */
-export type LearningActivityKind = "listen" | "read" | "understand" | "memorize" | "intro" | "review";
+export type ProgressDimension = "understanding" | "memorization";
+export type TrackKind = "understanding" | "memorization";
+
+export type UnderstandingStepId =
+  | "listen_read"
+  | "translation"
+  | "word_meanings"
+  | "tafsir"
+  | "word_practice"
+  | "checkpoint";
+
+export type MemorizationStepId =
+  | "listen_repeat"
+  | "word_ordering"
+  | "missing_words"
+  | "independent_recall"
+  | "recite_self_check";
+
+export type LearningActivityKind =
+  | "listen"
+  | "read"
+  | "understand"
+  | "memorize"
+  | "intro"
+  | "review";
 
 export interface LearningActivity {
   id: string;
   kind: LearningActivityKind;
   title: string;
   description?: string;
-  /** Which progress dimension, if any, this activity contributes to. */
   dimension?: ProgressDimension;
+}
+
+export interface MemorizationAttemptRecord {
+  independentAttempts: number;
+  assistedAttempts: number;
+  hintCount: number;
+  independentCompleted: boolean;
+  selfChecked: boolean;
+  lastAttemptAt: string | null;
 }
 
 export interface AyahProgress {
@@ -30,20 +70,27 @@ export interface AyahProgress {
   verseKey: string;
   understanding: CompletionState;
   memorization: CompletionState;
+  memorizationAttempt: MemorizationAttemptRecord;
   updatedAt: string | null;
 }
 
 export interface SurahProgress {
   chapterNumber: number;
   introCompleted: boolean;
+  understandingReviewCompleted: boolean;
+  fullRecallCompleted: boolean;
   masteryCompleted: boolean;
   ayahs: Record<string, AyahProgress>;
+  currentAyah: number | null;
+  currentTrack: TrackKind | null;
+  currentActivity: string | null;
   lastRoute: string | null;
   updatedAt: string | null;
 }
 
 export interface ProgressState {
-  version: 1;
+  version: 2;
+  preferredReciterId: number | null;
   surahs: Record<string, SurahProgress>;
 }
 
@@ -57,6 +104,7 @@ export interface RoadmapNode {
   state: NodeState;
   understanding: CompletionState | null;
   memorization: CompletionState | null;
+  independentMemorized: boolean;
   href: string;
 }
 
@@ -66,7 +114,13 @@ export interface SessionProgress {
   completedUnits: number;
   totalUnits: number;
   completedAyahs: number;
+  understoodAyahs: number;
+  memorizedAyahs: number;
   totalAyahs: number;
+  understandingFraction: number;
+  memorizationFraction: number;
+  understandingReviewUnlocked: boolean;
+  fullRecallUnlocked: boolean;
 }
 
 export interface NextStep {

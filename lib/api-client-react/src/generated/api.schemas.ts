@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * Furqan Ramadan Coach API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 export interface HealthStatus {
   status: string;
@@ -23,6 +23,11 @@ export interface Surah {
   revelationPlace: string;
   versesCount: number;
   bismillahPre: boolean;
+}
+
+export interface ChapterInfo {
+  source: string;
+  text: string;
 }
 
 export interface QuranWord {
@@ -52,6 +57,9 @@ export interface Tafsir {
   authorName: string | null;
   languageName: string;
   text: string;
+  isGrouped: boolean;
+  /** @nullable */
+  groupedVerseRange: string | null;
 }
 
 export interface Recitation {
@@ -61,6 +69,41 @@ export interface Recitation {
   style: string | null;
   /** @nullable */
   audioUrl: string | null;
+}
+
+export interface WordTimingSegment {
+  wordPosition: number;
+  startMs: number;
+  endMs: number;
+}
+
+export interface VerseTiming {
+  verseKey: string;
+  timestampFromMs: number;
+  timestampToMs: number;
+  durationMs: number;
+  segments: WordTimingSegment[];
+}
+
+export interface ChapterAudio {
+  reciterId: number;
+  reciterName: string;
+  /** @nullable */
+  style: string | null;
+  /** @nullable */
+  format: string | null;
+  audioUrl: string;
+  timestamps: VerseTiming[];
+}
+
+export interface ReciterOption {
+  id: number;
+  /** @nullable */
+  chapterReciterId: number | null;
+  name: string;
+  /** @nullable */
+  style: string | null;
+  isDefault: boolean;
 }
 
 export interface Ayah {
@@ -88,6 +131,7 @@ export interface ResourceMetadata {
   translation: SourceDescriptor | null;
   tafsir: SourceDescriptor | null;
   recitation: SourceDescriptor | null;
+  chapterReciter: SourceDescriptor | null;
 }
 
 export type SurahLearningBundleStatus = typeof SurahLearningBundleStatus[keyof typeof SurahLearningBundleStatus];
@@ -113,7 +157,10 @@ export interface SurahLearningBundle {
   /** @nullable */
   message: string | null;
   surah: Surah | null;
+  chapterInfo: ChapterInfo | null;
   ayahs: Ayah[];
+  chapterAudio: ChapterAudio | null;
+  availableReciters: ReciterOption[];
   resources: ResourceMetadata | null;
   /** @nullable */
   fetchedAt: string | null;
@@ -131,6 +178,7 @@ export interface ContentSourcesResponse {
   configured: boolean;
   environment: ContentSourcesResponseEnvironment;
   resources: ResourceMetadata | null;
+  availableReciters: ReciterOption[];
   attribution: string;
   termsUrl: string;
   privacySummary: string;

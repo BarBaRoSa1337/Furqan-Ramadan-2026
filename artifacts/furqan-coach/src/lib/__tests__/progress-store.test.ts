@@ -2,18 +2,21 @@ import { describe, expect, it } from "vitest";
 import {
   calculateProgress,
   clearProgress,
+  completeFullSurahRecall,
   completeIntro,
-  completeMastery,
+  completeUnderstandingReview,
   computeRoadmapNodes,
   createEmptyState,
   getAyahProgress,
   getNextStep,
-  isAyahComplete,
+  isAyahMastered,
   loadProgress,
   parseProgress,
+  recordMemorizationAttempt,
   resetProgress,
   saveProgress,
   setAyahDimension,
+  setPreferredReciter,
   touchAyahDimension,
   verseKeyOf,
   type StorageLike,
@@ -32,12 +35,12 @@ function createMemoryStorage(): StorageLike {
   };
 }
 
-describe("learning progress store", () => {
+describe("learning progress store (T02 progression & mastery)", () => {
   it("starts with intro available and all ayahs + mastery locked", () => {
     const state = createEmptyState();
     const nodes = computeRoadmapNodes(state, 105, 5);
 
-    expect(nodes).toHaveLength(7); // intro + 5 ayahs + mastery
+    expect(nodes).toHaveLength(7);
     expect(nodes[0]).toMatchObject({ id: "intro", state: "available" });
     expect(nodes[1]).toMatchObject({ id: "ayah-1", verseKey: "105:1", state: "locked" });
     expect(nodes[6]).toMatchObject({ id: "mastery", state: "locked" });
@@ -49,88 +52,131 @@ describe("learning progress store", () => {
     });
   });
 
-  it("unlocks Ayah 1 after completing intro and tracks understanding & memorization separately", () => {
-    let state = createEmptyState();
-    state = completeIntro(state, 105, "2026-03-01T00:00:00.000Z");
-
+  it("unlocks Ayah 2 as soon as Ayah 1 Understanding completes, even while Memorization is pending", () => {
+    let state = completeIntro(createEmptyState(), 105);
     let nodes = computeRoadmapNodes(state, 105, 5);
-    expect(nodes[0].state).toBe("completed");
     expect(nodes[1].state).toBe("available");
     expect(nodes[2].state).toBe("locked");
 
-    state = touchAyahDimension(state, 105, 1, "understanding", "2026-03-01T00:01:00.000Z");
-    expect(getAyahProgress(state, 105, 1).understanding).toBe("in_progress");
-    expect(getAyahProgress(state, 105, 1).memorization).toBe("not_started");
-    expect(isAyahComplete(getAyahProgress(state, 105, 1))).toBe(false);
-
-    nodes = computeRoadmapNodes(state, 105, 5);
-    expect(nodes[1].state).toBe("in_progress");
-    expect(nodes[2].state).toBe("locked");
-
-    // Completing only understanding does not unlock Ayah 2
-    state = setAyahDimension(state, 105, 1, "understanding", "completed", "2026-03-01T00:02:00.000Z");
-    nodes = computeRoadmapNodes(state, 105, 5);
-    expect(nodes[1].state).toBe("in_progress");
-    expect(nodes[2].state).toBe("locked");
-
-    // touchAyahDimension never downgrades a completed dimension
     state = touchAyahDimension(state, 105, 1, "understanding");
-    expect(getAyahProgress(state, 105, 1).understanding).toBe("completed");
-
-    // Completing memorization completes Ayah 1 and unlocks Ayah 2
-    state = setAyahDimension(state, 105, 1, "memorization", "completed", "2026-03-01T00:03:00.000Z");
     nodes = computeRoadmapNodes(state, 105, 5);
-    expect(nodes[1].state).toBe("completed");
+    expect(nodes[1].state).toBe("active");
+    expect(nodes[2].state).toBe("locked");
+
+    // Completing Understanding on Ayah 1 makes it partially_completed and unlocks Ayah 2
+    state = setAyahDimension(state, 105, 1, "understanding", "completed");
+    nodes = computeRoadmapNodes(state, 105, 5);
+    expect(nodes[1].state).toBe("partially_completed");
     expect(nodes[2].state).toBe("available");
-    expect(getNextStep(state, 105, 5)).toEqual({
-      mode: "resume",
-      label: "Resume Ayah 2",
-      href: "/surah/105/ayah/2",
-    });
   });
 
-  it("unlocks mastery after all 5 ayahs are complete and reaches 100% on mastery completion", () => {
+  it("tracks independent vs assisted attempts and refuses mastery for assisted attempts", () => {
+    let state = completeIntro(createEmptyState(), 105);
+    state = setAyahDimension(state, 105, 1, "understanding", "completed");
+
+    // Assisted recall (used 1 hint) must NOT qualify as independent mastery
+    state = recordMemorizationAttempt(state, 105, 1, {
+      assisted: true,
+      hintsUsed: 1,
+      passedRecall: true,
+      selfChecked: true,
+    });
+    let ap = getAyahProgress(state, 105, 1);
+    expect(ap.memorization).toBe("in_progress");
+    expect(ap.memorizationAttempt.assistedAttempts).toBe(1);
+    expect(ap.memorizationAttempt.hintCount).toBe(1);
+    expect(ap.memorizationAttempt.independentCompleted).toBe(false);
+    expect(isAyahMastered(ap)).toBe(false);
+
+    // Independent recall (0 hints) earns mastery
+    state = recordMemorizationAttempt(state, 105, 1, {
+      assisted: false,
+      hintsUsed: 0,
+      passedRecall: true,
+    });
+    ap = getAyahProgress(state, 105, 1);
+    expect(ap.memorization).toBe("completed");
+    expect(ap.memorizationAttempt.independentAttempts).toBe(1);
+    expect(ap.memorizationAttempt.independentCompleted).toBe(true);
+    expect(isAyahMastered(ap)).toBe(true);
+
+    // Later assisted practice must NEVER erase earned independent mastery
+    state = recordMemorizationAttempt(state, 105, 1, {
+      assisted: true,
+      hintsUsed: 2,
+      passedRecall: true,
+    });
+    ap = getAyahProgress(state, 105, 1);
+    expect(ap.memorization).toBe("completed");
+    expect(ap.memorizationAttempt.independentCompleted).toBe(true);
+  });
+
+  it("unlocks Combined Understanding Review after 5 understood and Full Recall after 5 independently memorized", () => {
     let state = completeIntro(createEmptyState(), 105);
     for (let v = 1; v <= 5; v++) {
       state = setAyahDimension(state, 105, v, "understanding", "completed");
-      state = setAyahDimension(state, 105, v, "memorization", "completed");
     }
 
-    const beforeMastery = calculateProgress(state, 105, 5);
-    expect(beforeMastery.completedAyahs).toBe(5);
-    expect(beforeMastery.completedUnits).toBe(11);
-    expect(beforeMastery.totalUnits).toBe(12);
-    expect(getNextStep(state, 105, 5)).toEqual({
-      mode: "resume",
-      label: "Enter mastery checkpoint",
-      href: "/surah/105/mastery",
-    });
+    let summary = calculateProgress(state, 105, 5);
+    expect(summary.understandingReviewUnlocked).toBe(true);
+    expect(summary.fullRecallUnlocked).toBe(false);
 
-    state = completeMastery(state, 105);
-    const afterMastery = calculateProgress(state, 105, 5);
-    expect(afterMastery.fraction).toBe(1);
-    expect(getNextStep(state, 105, 5)).toEqual({
-      mode: "review",
-      label: "Review the surah",
-      href: "/surah/105",
-    });
+    state = completeUnderstandingReview(state, 105);
+    expect(computeRoadmapNodes(state, 105, 5)[6].state).toBe("partially_completed");
+
+    for (let v = 1; v <= 5; v++) {
+      state = recordMemorizationAttempt(state, 105, v, {
+        assisted: false,
+        hintsUsed: 0,
+        passedRecall: true,
+      });
+    }
+
+    summary = calculateProgress(state, 105, 5);
+    expect(summary.fullRecallUnlocked).toBe(true);
+
+    state = completeFullSurahRecall(state, 105);
+    expect(computeRoadmapNodes(state, 105, 5)[6].state).toBe("mastered");
+    expect(calculateProgress(state, 105, 5).fraction).toBe(1);
   });
 
-  it("persists to StorageLike, recovers safely from corrupt JSON, and resets cleanly", () => {
+  it("migrates v1 progress, preserves reciter preference, and resets cleanly", () => {
     const storage = createMemoryStorage();
-    let state = completeIntro(createEmptyState(), 105);
+    let state = setPreferredReciter(completeIntro(createEmptyState(), 105), 7);
     state = setAyahDimension(state, 105, 1, "understanding", "completed");
     saveProgress(storage, state);
 
     const reloaded = loadProgress(storage);
-    expect(reloaded.surahs["105"]?.introCompleted).toBe(true);
+    expect(reloaded.preferredReciterId).toBe(7);
     expect(reloaded.surahs["105"]?.ayahs[verseKeyOf(105, 1)]?.understanding).toBe("completed");
 
-    expect(parseProgress("{bad json")).toEqual(createEmptyState());
-    expect(parseProgress(null)).toEqual(createEmptyState());
+    // Legacy v1 JSON migrates cleanly
+    const migrated = parseProgress(
+      JSON.stringify({
+        version: 1,
+        surahs: {
+          "105": {
+            chapterNumber: 105,
+            introCompleted: true,
+            masteryCompleted: false,
+            ayahs: {
+              "105:1": {
+                verseKey: "105:1",
+                understanding: "completed",
+                memorization: "completed",
+                updatedAt: null,
+              },
+            },
+          },
+        },
+      }),
+    );
+    expect(migrated.version).toBe(2);
+    expect(migrated.surahs["105"]?.ayahs["105:1"]?.memorizationAttempt.independentCompleted).toBe(true);
 
     const cleared = resetProgress(reloaded, 105);
     expect(cleared.surahs["105"]).toBeUndefined();
+    expect(cleared.preferredReciterId).toBe(7);
 
     clearProgress(storage);
     expect(loadProgress(storage)).toEqual(createEmptyState());

@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * Furqan Ramadan Coach API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 import {
   useQuery
@@ -177,8 +177,8 @@ export const getGetSurahLearningBundleUrl = (chapterNumber: number,) => {
 }
 
 /**
- * Returns canonical Surah metadata, ayahs, words, translation, tafsir, and recitation URLs from Quran Foundation, or an explicit credentials_missing / error state without fabricating Quranic text.
- * @summary Get normalized learning content for a supported Surah
+ * Returns canonical Surah metadata, chapter info, ayahs, words, translation, tafsir, ayah recitation URLs, full chapter audio with validated timing segments, and available reciters from Quran Foundation.
+ * @summary Get normalized learning content for a supported Surah (default reciter)
  */
 export const getSurahLearningBundle = async (chapterNumber: number, options?: Parameters<typeof customFetch>[1]): Promise<SurahLearningBundle> => {
 
@@ -225,8 +225,8 @@ export type GetSurahLearningBundleQueryError = ErrorType<ApiErrorResponse>
 
 
 /**
- * Returns canonical Surah metadata, ayahs, words, translation, tafsir, and recitation URLs from Quran Foundation, or an explicit credentials_missing / error state without fabricating Quranic text.
- * @summary Get normalized learning content for a supported Surah
+ * Returns canonical Surah metadata, chapter info, ayahs, words, translation, tafsir, ayah recitation URLs, full chapter audio with validated timing segments, and available reciters from Quran Foundation.
+ * @summary Get normalized learning content for a supported Surah (default reciter)
  */
 export function useGetSurahLearningBundle<TData = Awaited<ReturnType<typeof getSurahLearningBundle>>, TError = ErrorType<ApiErrorResponse>>(
  chapterNumber: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSurahLearningBundle>>, TError, TData>> & Pick<
@@ -239,8 +239,8 @@ export function useGetSurahLearningBundle<TData = Awaited<ReturnType<typeof getS
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Returns canonical Surah metadata, ayahs, words, translation, tafsir, and recitation URLs from Quran Foundation, or an explicit credentials_missing / error state without fabricating Quranic text.
- * @summary Get normalized learning content for a supported Surah
+ * Returns canonical Surah metadata, chapter info, ayahs, words, translation, tafsir, ayah recitation URLs, full chapter audio with validated timing segments, and available reciters from Quran Foundation.
+ * @summary Get normalized learning content for a supported Surah (default reciter)
  */
 export function useGetSurahLearningBundle<TData = Awaited<ReturnType<typeof getSurahLearningBundle>>, TError = ErrorType<ApiErrorResponse>>(
  chapterNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSurahLearningBundle>>, TError, TData>> & Pick<
@@ -253,16 +253,16 @@ export function useGetSurahLearningBundle<TData = Awaited<ReturnType<typeof getS
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Returns canonical Surah metadata, ayahs, words, translation, tafsir, and recitation URLs from Quran Foundation, or an explicit credentials_missing / error state without fabricating Quranic text.
- * @summary Get normalized learning content for a supported Surah
+ * Returns canonical Surah metadata, chapter info, ayahs, words, translation, tafsir, ayah recitation URLs, full chapter audio with validated timing segments, and available reciters from Quran Foundation.
+ * @summary Get normalized learning content for a supported Surah (default reciter)
  */
 export function useGetSurahLearningBundle<TData = Awaited<ReturnType<typeof getSurahLearningBundle>>, TError = ErrorType<ApiErrorResponse>>(
  chapterNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSurahLearningBundle>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Returns canonical Surah metadata, ayahs, words, translation, tafsir, and recitation URLs from Quran Foundation, or an explicit credentials_missing / error state without fabricating Quranic text.
- * @summary Get normalized learning content for a supported Surah
+ * Returns canonical Surah metadata, chapter info, ayahs, words, translation, tafsir, ayah recitation URLs, full chapter audio with validated timing segments, and available reciters from Quran Foundation.
+ * @summary Get normalized learning content for a supported Surah (default reciter)
  */
 export function useGetSurahLearningBundle<TData = Awaited<ReturnType<typeof getSurahLearningBundle>>, TError = ErrorType<ApiErrorResponse>>(
  chapterNumber: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSurahLearningBundle>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
@@ -270,6 +270,128 @@ export function useGetSurahLearningBundle<TData = Awaited<ReturnType<typeof getS
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetSurahLearningBundleQueryOptions(chapterNumber,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetSurahLearningBundleByReciterUrl = (chapterNumber: number,
+    reciterId: number,) => {
+
+
+
+
+  return `/api/learning/surahs/${chapterNumber}/reciters/${reciterId}`
+}
+
+/**
+ * Returns the normalized Surah learning bundle using the requested discovered reciter ID (e.g. Al-Husary or Mishary Alafasy).
+ * @summary Get normalized learning content for a supported Surah with a specific reciter
+ */
+export const getSurahLearningBundleByReciter = async (chapterNumber: number,
+    reciterId: number, options?: Parameters<typeof customFetch>[1]): Promise<SurahLearningBundle> => {
+
+  return customFetch<SurahLearningBundle>(getGetSurahLearningBundleByReciterUrl(chapterNumber,reciterId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSurahLearningBundleByReciterQueryKey = (chapterNumber: number,
+    reciterId: number,) => {
+    return [
+    `/api/learning/surahs/${chapterNumber}/reciters/${reciterId}`
+    ] as const;
+    }
+
+
+export const getGetSurahLearningBundleByReciterQueryOptions = <TData = Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>, TError = ErrorType<ApiErrorResponse>>(chapterNumber: number,
+    reciterId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSurahLearningBundleByReciterQueryKey(chapterNumber,reciterId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>> = ({ signal }) => getSurahLearningBundleByReciter(chapterNumber,reciterId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: chapterNumber !== null && chapterNumber !== undefined && reciterId !== null && reciterId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSurahLearningBundleByReciterQueryResult = NonNullable<Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>>
+export type GetSurahLearningBundleByReciterQueryError = ErrorType<ApiErrorResponse>
+
+
+/**
+ * Returns the normalized Surah learning bundle using the requested discovered reciter ID (e.g. Al-Husary or Mishary Alafasy).
+ * @summary Get normalized learning content for a supported Surah with a specific reciter
+ */
+export function useGetSurahLearningBundleByReciter<TData = Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>, TError = ErrorType<ApiErrorResponse>>(
+ chapterNumber: number,
+    reciterId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>,
+          TError,
+          Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns the normalized Surah learning bundle using the requested discovered reciter ID (e.g. Al-Husary or Mishary Alafasy).
+ * @summary Get normalized learning content for a supported Surah with a specific reciter
+ */
+export function useGetSurahLearningBundleByReciter<TData = Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>, TError = ErrorType<ApiErrorResponse>>(
+ chapterNumber: number,
+    reciterId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>,
+          TError,
+          Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns the normalized Surah learning bundle using the requested discovered reciter ID (e.g. Al-Husary or Mishary Alafasy).
+ * @summary Get normalized learning content for a supported Surah with a specific reciter
+ */
+export function useGetSurahLearningBundleByReciter<TData = Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>, TError = ErrorType<ApiErrorResponse>>(
+ chapterNumber: number,
+    reciterId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Returns the normalized Surah learning bundle using the requested discovered reciter ID (e.g. Al-Husary or Mishary Alafasy).
+ * @summary Get normalized learning content for a supported Surah with a specific reciter
+ */
+export function useGetSurahLearningBundleByReciter<TData = Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>, TError = ErrorType<ApiErrorResponse>>(
+ chapterNumber: number,
+    reciterId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSurahLearningBundleByReciter>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSurahLearningBundleByReciterQueryOptions(chapterNumber,reciterId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -291,7 +413,7 @@ export const getGetContentSourcesUrl = () => {
 }
 
 /**
- * Returns selected reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
+ * Returns selected reciter, chapter reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
  * @summary Get active Quran Foundation content source attribution and status
  */
 export const getContentSources = async ( options?: Parameters<typeof customFetch>[1]): Promise<ContentSourcesResponse> => {
@@ -339,7 +461,7 @@ export type GetContentSourcesQueryError = ErrorType<unknown>
 
 
 /**
- * Returns selected reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
+ * Returns selected reciter, chapter reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
  * @summary Get active Quran Foundation content source attribution and status
  */
 export function useGetContentSources<TData = Awaited<ReturnType<typeof getContentSources>>, TError = ErrorType<unknown>>(
@@ -353,7 +475,7 @@ export function useGetContentSources<TData = Awaited<ReturnType<typeof getConten
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Returns selected reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
+ * Returns selected reciter, chapter reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
  * @summary Get active Quran Foundation content source attribution and status
  */
 export function useGetContentSources<TData = Awaited<ReturnType<typeof getContentSources>>, TError = ErrorType<unknown>>(
@@ -367,7 +489,7 @@ export function useGetContentSources<TData = Awaited<ReturnType<typeof getConten
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Returns selected reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
+ * Returns selected reciter, chapter reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
  * @summary Get active Quran Foundation content source attribution and status
  */
 export function useGetContentSources<TData = Awaited<ReturnType<typeof getContentSources>>, TError = ErrorType<unknown>>(
@@ -375,7 +497,7 @@ export function useGetContentSources<TData = Awaited<ReturnType<typeof getConten
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Returns selected reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
+ * Returns selected reciter, chapter reciter, translation, and tafsir source metadata and attribution details without exposing any credentials.
  * @summary Get active Quran Foundation content source attribution and status
  */
 export function useGetContentSources<TData = Awaited<ReturnType<typeof getContentSources>>, TError = ErrorType<unknown>>(

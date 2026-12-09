@@ -9,13 +9,23 @@ import {
 import {
   normalizeAyahs,
   normalizeChapter,
+  normalizeChapterAudio,
+  normalizeChapterInfo,
+  selectAvailableReciters,
   selectPreferredRecitation,
   selectPreferredTafsir,
   selectPreferredTranslation,
   type NormalizedAyah,
+  type NormalizedChapterAudio,
+  type NormalizedChapterInfo,
+  type NormalizedReciterOption,
   type NormalizedResourceSelection,
+  type NormalizedSourceDescriptor,
   type NormalizedSurah,
   type RawChapter,
+  type RawChapterAudioFile,
+  type RawChapterInfo,
+  type RawChapterReciterResource,
   type RawRecitationResource,
   type RawTafsirEntry,
   type RawTafsirResource,
@@ -46,12 +56,20 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+interface DiscoveredCatalog {
+  defaultResources: NormalizedResourceSelection;
+  availableReciters: NormalizedReciterOption[];
+}
+
 export interface SurahBundlePayload {
   status: "ready" | "credentials_missing" | "unavailable";
   environment: QuranFoundationEnv;
   message: string | null;
   surah: NormalizedSurah | null;
+  chapterInfo: NormalizedChapterInfo | null;
   ayahs: NormalizedAyah[];
+  chapterAudio: NormalizedChapterAudio | null;
+  availableReciters: NormalizedReciterOption[];
   resources: NormalizedResourceSelection | null;
   fetchedAt: string | null;
 }
@@ -60,6 +78,7 @@ export interface ContentSourcesPayload {
   configured: boolean;
   environment: QuranFoundationEnv;
   resources: NormalizedResourceSelection | null;
+  availableReciters: NormalizedReciterOption[];
   attribution: string;
   termsUrl: string;
   privacySummary: string;
@@ -84,8 +103,8 @@ export class QuranFoundationApiError extends Error {
 
 let cachedToken: CachedToken | null = null;
 let preferredScopeMode: "granular" | "legacy" = "granular";
-let resourcesCache: CacheEntry<NormalizedResourceSelection> | null = null;
-const surahBundleCache = new Map<number, CacheEntry<SurahBundlePayload>>();
+let catalogCache: CacheEntry<DiscoveredCatalog> | null = null;
+const surahBundleCache = new Map<string, CacheEntry<SurahBundlePayload>>();
 
 async function requestTokenWithScope(
   oauth2BaseUrl: string,
@@ -165,7 +184,6 @@ async function getAccessToken(forceRefresh = false): Promise<string> {
     return firstAttempt.token.accessToken;
   }
 
-  // If the first scope mode returned invalid_scope, try the alternate mode once
   if (
     firstAttempt.status === 400 &&
     firstAttempt.bodyText.toLowerCase().includes("invalid_scope")
@@ -247,54 +265,102 @@ async function qfGet<T>(pathWithQuery: string, retriedAfter401 = false): Promise
   return (await response.json()) as T;
 }
 
-export async function discoverResources(): Promise<NormalizedResourceSelection> {
-  if (resourcesCache && Date.now() < resourcesCache.expiresAt) {
-    return resourcesCache.value;
+export async function discoverCatalog(): Promise<DiscoveredCatalog> {
+  if (catalogCache && Date.now() < catalogCache.expiresAt) {
+    return catalogCache.value;
   }
 
-  const [translationsRes, tafsirsRes, recitationsRes] = await Promise.all([
-    qfGet<{ translations?: RawTranslationResource[] }>(
-      "/resources/translations?language=en",
-    ),
-    qfGet<{ tafsirs?: RawTafsirResource[] }>("/resources/tafsirs?language=en").catch(
-      (err) => {
-        logger.warn({ err }, "Could not fetch tafsir catalog from Quran Foundation");
-        return { tafsirs: [] as RawTafsirResource[] };
-      },
-    ),
-    qfGet<{ recitations?: RawRecitationResource[] }>(
-      "/resources/recitations?language=en",
-    ),
-  ]);
+  const [translationsRes, tafsirsRes, recitationsRes, chapterRecitersRes] =
+    await Promise.all([
+      qfGet<{ translations?: RawTranslationResource[] }>(
+        "/resources/translations?language=en",
+      ),
+      qfGet<{ tafsirs?: RawTafsirResource[] }>("/resources/tafsirs?language=en").catch(
+        (err) => {
+          logger.warn({ err }, "Could not fetch tafsir catalog from Quran Foundation");
+          return { tafsirs: [] as RawTafsirResource[] };
+        },
+      ),
+      qfGet<{ recitations?: RawRecitationResource[] }>(
+        "/resources/recitations?language=en",
+      ),
+      qfGet<{ reciters?: RawChapterReciterResource[] }>(
+        "/resources/chapter_reciters?language=en",
+      ).catch((err) => {
+        logger.warn({ err }, "Could not fetch chapter_reciters catalog");
+        return { reciters: [] as RawChapterReciterResource[] };
+      }),
+    ]);
 
-  const selection: NormalizedResourceSelection = {
+  const availableReciters = selectAvailableReciters(
+    recitationsRes.recitations ?? [],
+    chapterRecitersRes.reciters ?? [],
+  );
+
+  const defaultReciter = availableReciters.find((r) => r.isDefault) ?? availableReciters[0] ?? null;
+  const fallbackRecitation = selectPreferredRecitation(recitationsRes.recitations ?? []);
+
+  const defaultRecitationDescriptor: NormalizedSourceDescriptor | null = defaultReciter
+    ? {
+        id: defaultReciter.id,
+        name: defaultReciter.name,
+        authorOrReciter: defaultReciter.name,
+        style: defaultReciter.style,
+        language: "arabic",
+      }
+    : fallbackRecitation;
+
+  const defaultChapterReciterDescriptor: NormalizedSourceDescriptor | null =
+    defaultReciter && defaultReciter.chapterReciterId
+      ? {
+          id: defaultReciter.chapterReciterId,
+          name: defaultReciter.name,
+          authorOrReciter: defaultReciter.name,
+          style: defaultReciter.style,
+          language: "arabic",
+        }
+      : null;
+
+  const defaultResources: NormalizedResourceSelection = {
     translation: selectPreferredTranslation(translationsRes.translations ?? []),
     tafsir: selectPreferredTafsir(tafsirsRes.tafsirs ?? []),
-    recitation: selectPreferredRecitation(recitationsRes.recitations ?? []),
+    recitation: defaultRecitationDescriptor,
+    chapterReciter: defaultChapterReciterDescriptor,
   };
 
-  resourcesCache = {
-    value: selection,
+  const catalog: DiscoveredCatalog = {
+    defaultResources,
+    availableReciters,
+  };
+
+  catalogCache = {
+    value: catalog,
     expiresAt: Date.now() + CACHE_TTL_MS,
   };
 
   logger.info(
     {
-      translationId: selection.translation?.id ?? null,
-      translationName: selection.translation?.name ?? null,
-      tafsirId: selection.tafsir?.id ?? null,
-      tafsirName: selection.tafsir?.name ?? null,
-      recitationId: selection.recitation?.id ?? null,
-      reciterName: selection.recitation?.authorOrReciter ?? null,
+      translationId: defaultResources.translation?.id ?? null,
+      translationName: defaultResources.translation?.name ?? null,
+      tafsirId: defaultResources.tafsir?.id ?? null,
+      tafsirName: defaultResources.tafsir?.name ?? null,
+      recitationId: defaultResources.recitation?.id ?? null,
+      chapterReciterId: defaultResources.chapterReciter?.id ?? null,
+      availableReciterIds: availableReciters.map((r) => ({
+        id: r.id,
+        chapterReciterId: r.chapterReciterId,
+        name: r.name,
+      })),
     },
-    "Selected Quran Foundation resources",
+    "Discovered Quran Foundation catalog",
   );
 
-  return selection;
+  return catalog;
 }
 
 export async function fetchSurahLearningBundle(
   chapterNumber: number,
+  requestedReciterId?: number,
 ): Promise<SurahBundlePayload> {
   const config = getQuranFoundationConfig();
 
@@ -305,25 +371,64 @@ export async function fetchSurahLearningBundle(
       message:
         "Quran Foundation API credentials (QF_CLIENT_ID and QF_CLIENT_SECRET) are not configured. Authentic Quranic text, translations, tafsir, and recitations will load automatically once valid credentials are added.",
       surah: null,
+      chapterInfo: null,
       ayahs: [],
+      chapterAudio: null,
+      availableReciters: [],
       resources: null,
       fetchedAt: null,
     };
   }
 
-  const cached = surahBundleCache.get(chapterNumber);
+  const catalog = await discoverCatalog();
+  const activeOption =
+    (requestedReciterId
+      ? catalog.availableReciters.find((r) => r.id === requestedReciterId)
+      : null) ??
+    catalog.availableReciters.find((r) => r.isDefault) ??
+    catalog.availableReciters[0] ??
+    null;
+
+  const activeRecitation: NormalizedSourceDescriptor | null = activeOption
+    ? {
+        id: activeOption.id,
+        name: activeOption.name,
+        authorOrReciter: activeOption.name,
+        style: activeOption.style,
+        language: "arabic",
+      }
+    : catalog.defaultResources.recitation;
+
+  const activeChapterReciter: NormalizedSourceDescriptor | null =
+    activeOption && activeOption.chapterReciterId
+      ? {
+          id: activeOption.chapterReciterId,
+          name: activeOption.name,
+          authorOrReciter: activeOption.name,
+          style: activeOption.style,
+          language: "arabic",
+        }
+      : catalog.defaultResources.chapterReciter;
+
+  const resources: NormalizedResourceSelection = {
+    translation: catalog.defaultResources.translation,
+    tafsir: catalog.defaultResources.tafsir,
+    recitation: activeRecitation,
+    chapterReciter: activeChapterReciter,
+  };
+
+  const cacheKey = `${chapterNumber}:${activeRecitation?.id ?? "default"}`;
+  const cached = surahBundleCache.get(cacheKey);
   if (cached && Date.now() < cached.expiresAt) {
     return cached.value;
   }
-
-  const resources = await discoverResources();
 
   const verseQuery = new URLSearchParams({
     language: "en",
     words: "true",
     fields: "text_uthmani,chapter_id,verse_number,verse_key",
     word_fields: "text_uthmani,position,char_type_name,audio_url,translation",
-    per_page: "50",
+    per_page: "10",
   });
 
   if (resources.translation) {
@@ -333,23 +438,41 @@ export async function fetchSurahLearningBundle(
     verseQuery.set("audio", String(resources.recitation.id));
   }
 
-  const [chapterRes, versesRes, tafsirRes] = await Promise.all([
-    qfGet<{ chapter?: RawChapter }>(`/chapters/${chapterNumber}?language=en`),
-    qfGet<{ verses?: RawVerse[] }>(
-      `/verses/by_chapter/${chapterNumber}?${verseQuery.toString()}`,
-    ),
-    resources.tafsir
-      ? qfGet<{ tafsirs?: RawTafsirEntry[] }>(
-          `/tafsirs/${resources.tafsir.id}/by_chapter/${chapterNumber}?per_page=50`,
-        ).catch((err) => {
-          logger.warn(
-            { err, chapterNumber, tafsirId: resources.tafsir?.id },
-            "Could not fetch tafsir entries for chapter",
-          );
-          return { tafsirs: [] as RawTafsirEntry[] };
-        })
-      : Promise.resolve({ tafsirs: [] as RawTafsirEntry[] }),
-  ]);
+  const [chapterRes, chapterInfoRes, versesRes, tafsirRes, chapterAudioRes] =
+    await Promise.all([
+      qfGet<{ chapter?: RawChapter }>(`/chapters/${chapterNumber}?language=en`),
+      qfGet<{ chapter_info?: RawChapterInfo }>(
+        `/chapters/${chapterNumber}/info?language=en`,
+      ).catch((err) => {
+        logger.warn({ err, chapterNumber }, "Could not fetch chapter info");
+        return { chapter_info: undefined };
+      }),
+      qfGet<{ verses?: RawVerse[] }>(
+        `/verses/by_chapter/${chapterNumber}?${verseQuery.toString()}`,
+      ),
+      resources.tafsir
+        ? qfGet<{ tafsirs?: RawTafsirEntry[] }>(
+            `/tafsirs/${resources.tafsir.id}/by_chapter/${chapterNumber}?per_page=10`,
+          ).catch((err) => {
+            logger.warn(
+              { err, chapterNumber, tafsirId: resources.tafsir?.id },
+              "Could not fetch tafsir entries for chapter",
+            );
+            return { tafsirs: [] as RawTafsirEntry[] };
+          })
+        : Promise.resolve({ tafsirs: [] as RawTafsirEntry[] }),
+      resources.chapterReciter
+        ? qfGet<{ audio_file?: RawChapterAudioFile }>(
+            `/chapter_recitations/${resources.chapterReciter.id}/${chapterNumber}?segments=true`,
+          ).catch((err) => {
+            logger.warn(
+              { err, chapterNumber, chapterReciterId: resources.chapterReciter?.id },
+              "Could not fetch chapter recitation audio",
+            );
+            return { audio_file: undefined };
+          })
+        : Promise.resolve({ audio_file: undefined }),
+    ]);
 
   if (!chapterRes.chapter || !versesRes.verses || versesRes.verses.length === 0) {
     return {
@@ -358,27 +481,41 @@ export async function fetchSurahLearningBundle(
       message:
         "Quran Foundation did not return chapter content for this Surah. If you are using pre-live credentials, note that pre-live only provides Surahs 1 and 2; use production credentials for Surah Al-Fil (105).",
       surah: null,
+      chapterInfo: null,
       ayahs: [],
+      chapterAudio: null,
+      availableReciters: catalog.availableReciters,
       resources,
       fetchedAt: new Date().toISOString(),
     };
   }
+
+  const ayahs = normalizeAyahs({
+    rawVerses: versesRes.verses,
+    rawTafsirs: tafsirRes.tafsirs ?? [],
+    resources,
+  });
+
+  const chapterAudio = normalizeChapterAudio({
+    rawAudioFile: chapterAudioRes.audio_file,
+    reciter: resources.chapterReciter,
+    ayahs,
+  });
 
   const bundle: SurahBundlePayload = {
     status: "ready",
     environment: config.environment,
     message: null,
     surah: normalizeChapter(chapterRes.chapter),
-    ayahs: normalizeAyahs({
-      rawVerses: versesRes.verses,
-      rawTafsirs: tafsirRes.tafsirs ?? [],
-      resources,
-    }),
+    chapterInfo: normalizeChapterInfo(chapterInfoRes.chapter_info),
+    ayahs,
+    chapterAudio,
+    availableReciters: catalog.availableReciters,
     resources,
     fetchedAt: new Date().toISOString(),
   };
 
-  surahBundleCache.set(chapterNumber, {
+  surahBundleCache.set(cacheKey, {
     value: bundle,
     expiresAt: Date.now() + CACHE_TTL_MS,
   });
@@ -394,6 +531,7 @@ export async function getContentSourcesInfo(): Promise<ContentSourcesPayload> {
       configured: false,
       environment: config.environment,
       resources: null,
+      availableReciters: [],
       attribution: QURAN_FOUNDATION_ATTRIBUTION,
       termsUrl: QURAN_FOUNDATION_TERMS_URL,
       privacySummary: PRIVACY_SUMMARY,
@@ -401,11 +539,12 @@ export async function getContentSourcesInfo(): Promise<ContentSourcesPayload> {
   }
 
   try {
-    const resources = await discoverResources();
+    const catalog = await discoverCatalog();
     return {
       configured: true,
       environment: config.environment,
-      resources,
+      resources: catalog.defaultResources,
+      availableReciters: catalog.availableReciters,
       attribution: QURAN_FOUNDATION_ATTRIBUTION,
       termsUrl: QURAN_FOUNDATION_TERMS_URL,
       privacySummary: PRIVACY_SUMMARY,
@@ -416,6 +555,7 @@ export async function getContentSourcesInfo(): Promise<ContentSourcesPayload> {
       configured: true,
       environment: config.environment,
       resources: null,
+      availableReciters: [],
       attribution: QURAN_FOUNDATION_ATTRIBUTION,
       termsUrl: QURAN_FOUNDATION_TERMS_URL,
       privacySummary: PRIVACY_SUMMARY,

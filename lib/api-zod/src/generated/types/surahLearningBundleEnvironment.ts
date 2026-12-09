@@ -3,7 +3,7 @@
  * Do not edit manually.
  * Api
  * Furqan Ramadan Coach API specification
- * OpenAPI spec version: 0.1.0
+ * OpenAPI spec version: 0.2.0
  */
 
 export type SurahLearningBundleEnvironment = typeof SurahLearningBundleEnvironment[keyof typeof SurahLearningBundleEnvironment];

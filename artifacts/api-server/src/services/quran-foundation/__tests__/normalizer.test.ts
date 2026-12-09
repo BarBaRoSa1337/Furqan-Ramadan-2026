@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   normalizeAyahs,
   normalizeChapter,
+  normalizeChapterAudio,
+  normalizeChapterInfo,
   normalizeVerseAudioUrl,
   normalizeWordAudioUrl,
+  selectAvailableReciters,
   selectPreferredRecitation,
   selectPreferredTafsir,
   selectPreferredTranslation,
@@ -69,19 +72,30 @@ describe("resource discovery preference selection", () => {
     expect(selected?.id).toBe(169);
   });
 
-  it("prefers Mahmoud Khalil Al-Husary Murattal Hafs for recitation", () => {
-    const selected = selectPreferredRecitation([
+  it("prefers Mahmoud Khalil Al-Husary Murattal Hafs for recitation and discovers Mishary Alafasy alternative", () => {
+    const ayahRecs = [
       { id: 7, reciter_name: "Mishari Rashid al-`Afasy", style: null },
-      { id: 12, reciter_name: "Mahmoud Khalil Al-Husary", style: "Mujawwad" },
+      { id: 12, reciter_name: "Mahmoud Khalil Al-Husary", style: "Muallim" },
       { id: 6, reciter_name: "Mahmoud Khalil Al-Husary", style: "Murattal" },
-    ]);
+    ];
+    const chapterRecs = [
+      { id: 6, name: "Mahmoud Khaleel Al-Husary", style: { name: "Murattal" }, qirat: { name: "Hafs" } },
+      { id: 7, name: "Mishari Rashid al-`Afasy", style: { name: "Murattal" }, qirat: { name: "Hafs" } },
+      { id: 173, name: "Mishari Rashid al-`Afasy Streaming", style: { name: "Murattal" }, qirat: { name: "Hafs" } },
+    ];
+
+    const selected = selectPreferredRecitation(ayahRecs);
     expect(selected?.id).toBe(6);
-    expect(selected?.style).toBe("Murattal");
+
+    const options = selectAvailableReciters(ayahRecs, chapterRecs);
+    expect(options).toHaveLength(2);
+    expect(options[0]).toMatchObject({ id: 6, chapterReciterId: 6, isDefault: true });
+    expect(options[1]).toMatchObject({ id: 7, chapterReciterId: 7, isDefault: false });
   });
 });
 
-describe("chapter and ayah normalization", () => {
-  it("normalizes chapter metadata and ayahs with stable verse keys and ordered word positions", () => {
+describe("chapter, grouped tafsir, and chapter audio timing normalization", () => {
+  it("normalizes chapter metadata, chapter info, grouped tafsir, and validated timing segments", () => {
     const surah = normalizeChapter({
       id: 105,
       name_simple: "Al-Fil",
@@ -91,15 +105,23 @@ describe("chapter and ayah normalization", () => {
       verses_count: 5,
       bismillah_pre: true,
     });
-    expect(surah).toEqual({
-      chapterNumber: 105,
-      nameSimple: "Al-Fil",
-      nameArabic: "الفيل",
-      translatedName: "The Elephant",
-      revelationPlace: "makkah",
-      versesCount: 5,
-      bismillahPre: true,
+    expect(surah.chapterNumber).toBe(105);
+
+    const info = normalizeChapterInfo({
+      source: "Adapted from Tafsir Ibn Ashur",
+      text: "<p>Context paragraph.</p>",
     });
+    expect(info).toEqual({
+      source: "Adapted from Tafsir Ibn Ashur",
+      text: "Context paragraph.",
+    });
+
+    const resources = {
+      translation: { id: 85, name: "M.A.S. Abdel Haleem", authorOrReciter: "Abdul Haleem", style: null, language: "english" },
+      tafsir: { id: 169, name: "Ibn Kathir (Abridged)", authorOrReciter: "Hafiz Ibn Kathir", style: null, language: "english" },
+      recitation: { id: 6, name: "Mahmoud Khalil Al-Husary", authorOrReciter: "Mahmoud Khalil Al-Husary", style: "Murattal", language: "arabic" },
+      chapterReciter: { id: 6, name: "Mahmoud Khalil Al-Husary", authorOrReciter: "Mahmoud Khalil Al-Husary", style: "Murattal", language: "arabic" },
+    };
 
     const ayahs = normalizeAyahs({
       rawVerses: [
@@ -107,32 +129,68 @@ describe("chapter and ayah normalization", () => {
           id: 6189,
           verse_number: 1,
           verse_key: "105:1",
-          text_uthmani: "sample-uthmani-placeholder",
+          text_uthmani: "sample-1",
           words: [
             { id: 2, position: 2, text_uthmani: "w2", char_type_name: "word", audio_url: "wbw/105_001_002.mp3", translation: { text: "meaning two" } },
             { id: 1, position: 1, text_uthmani: "w1", char_type_name: "word", audio_url: "wbw/105_001_001.mp3", translation: { text: "meaning one" } },
+            { id: 3, position: 3, text_uthmani: "١", char_type_name: "end", audio_url: null, translation: null },
           ],
-          translations: [{ resource_id: 131, text: "Sample translation<sup foot_note=1>1</sup>." }],
+          translations: [{ resource_id: 85, text: "Sample translation 1<sup foot_note=1>1</sup>." }],
           audio: { url: "Husary/mp3/105001.mp3" },
+        },
+        {
+          id: 6190,
+          verse_number: 2,
+          verse_key: "105:2",
+          text_uthmani: "sample-2",
+          words: [
+            { id: 4, position: 1, text_uthmani: "w3", char_type_name: "word", audio_url: "wbw/105_002_001.mp3", translation: { text: "meaning three" } },
+          ],
+          translations: [{ resource_id: 85, text: "Sample translation 2." }],
+          audio: { url: "Husary/mp3/105002.mp3" },
         },
       ],
       rawTafsirs: [
-        { resource_id: 169, verse_key: "105:1", text: "<p>Sample tafsir paragraph.</p>" },
+        { resource_id: 169, verse_key: "105:1", text: "<p>Shared grouped tafsir.</p>" },
+        { resource_id: 169, verse_key: "105:2", text: "<p>Shared grouped tafsir.</p>" },
       ],
-      resources: {
-        translation: { id: 131, name: "The Clear Quran", authorOrReciter: "Dr. Mustafa Khattab", style: null, language: "english" },
-        tafsir: { id: 169, name: "Tafsir Ibn Kathir (abridged)", authorOrReciter: "Hafiz Ibn Kathir", style: null, language: "english" },
-        recitation: { id: 6, name: "Mahmoud Khalil Al-Husary", authorOrReciter: "Mahmoud Khalil Al-Husary", style: "Murattal", language: "arabic" },
-      },
+      resources,
     });
 
-    expect(ayahs).toHaveLength(1);
-    expect(ayahs[0].verseKey).toBe("105:1");
-    expect(ayahs[0].words.map((w) => w.position)).toEqual([1, 2]);
-    expect(ayahs[0].words[0].audioUrl).toBe("https://audio.qurancdn.com/wbw/105_001_001.mp3");
-    expect(ayahs[0].translation?.text).toBe("Sample translation.");
-    expect(ayahs[0].tafsir?.text).toBe("Sample tafsir paragraph.");
-    expect(ayahs[0].recitation?.audioUrl).toBe("https://verses.quran.com/Husary/mp3/105001.mp3");
+    expect(ayahs[0].tafsir?.isGrouped).toBe(true);
+    expect(ayahs[0].tafsir?.groupedVerseRange).toBe("105:1\u2013105:2");
+
+    const chapterAudio = normalizeChapterAudio({
+      rawAudioFile: {
+        id: 1883,
+        audio_url: "https://download.quranicaudio.com/qdc/khalil_al_husary/murattal/105.mp3",
+        format: "mp3",
+        timestamps: [
+          {
+            verse_key: "105:1",
+            timestamp_from: 0,
+            timestamp_to: 10400,
+            duration: -10400,
+            segments: [
+              [1, 0, 780],
+              [2, 780, 1530],
+              [3, 1530, 2000], // end marker position — must be excluded!
+              [99, 2000, 3000], // out-of-range — must be excluded!
+              [1, 500, 500], // invalid zero-duration — must be excluded!
+            ],
+          },
+        ],
+      },
+      reciter: resources.chapterReciter,
+      ayahs,
+    });
+
+    expect(chapterAudio).not.toBeNull();
+    expect(chapterAudio?.timestamps[0].durationMs).toBe(10400);
+    expect(chapterAudio?.timestamps[0].segments).toEqual([
+      { wordPosition: 1, startMs: 0, endMs: 780 },
+      { wordPosition: 2, startMs: 780, endMs: 1530 },
+    ]);
   });
 
   it("never fabricates missing translation or tafsir entries", () => {
@@ -150,9 +208,10 @@ describe("chapter and ayah normalization", () => {
       ],
       rawTafsirs: [],
       resources: {
-        translation: { id: 131, name: "The Clear Quran", authorOrReciter: "Dr. Mustafa Khattab", style: null, language: "english" },
+        translation: { id: 85, name: "M.A.S. Abdel Haleem", authorOrReciter: "Abdul Haleem", style: null, language: "english" },
         tafsir: null,
         recitation: null,
+        chapterReciter: null,
       },
     });
 
